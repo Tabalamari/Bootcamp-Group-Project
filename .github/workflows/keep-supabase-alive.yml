@@ -1,0 +1,35 @@
+name: Keep Supabase Awake
+
+on:
+  schedule:
+    - cron: '0 8 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          TABLE_NAME: healthcheck
+        run: |
+          set -euo pipefail
+
+          RESPONSE_CODE=$(curl -sS -o /tmp/supabase_response.txt -w "%{http_code}" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            "${SUPABASE_URL}/rest/v1/${TABLE_NAME}?select=id&limit=1")
+
+          echo "HTTP status: ${RESPONSE_CODE}"
+          cat /tmp/supabase_response.txt
+          echo ""
+
+          if [ "$RESPONSE_CODE" -lt 200 ] || [ "$RESPONSE_CODE" -ge 300 ]; then
+            echo "Supabase ping failed"
+            exit 1
+          fi
